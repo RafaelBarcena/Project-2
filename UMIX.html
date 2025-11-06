@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recepción de Pedido - Gestión de Inventario</title>
+    <!-- Carga de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#10B981', // Emerald 500
+                        secondary: '#3B82F6', // Blue 500
+                        error: '#EF4444', // Red 500
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Estilo para simular el sombreado de un sistema de gestión */
+        .card {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+        }
+        .scrollable-table {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .input-group label {
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen p-4 sm:p-8 font-sans">
+
+    <div id="message-box" class="fixed top-5 right-5 z-50 transition-opacity duration-300 opacity-0 pointer-events-none"></div>
+
+    <main class="max-w-6xl mx-auto">
+        <h1 class="text-3xl font-bold text-gray-800 mb-6 border-b pb-2">Recepción de Pedido de Compra</h1>
+        
+        <!-- Sección de Datos del Pedido (Encabezado) -->
+        <div class="card bg-white p-6 rounded-lg mb-8">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Datos de la Orden</h2>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="input-group">
+                    <label for="orden-no" class="block text-sm text-gray-600 mb-1">No. de Orden (ID)</label>
+                    <input type="text" id="orden-no" value="O1" disabled class="w-full p-2 border border-gray-300 rounded-lg bg-gray-100 focus:ring-primary focus:border-primary">
+                </div>
+                <div class="input-group">
+                    <label for="fecha-orden" class="block text-sm text-gray-600 mb-1">Fecha de Orden</label>
+                    <input type="date" id="fecha-orden" value="2025-11-05" disabled class="w-full p-2 border border-gray-300 rounded-lg bg-gray-100 focus:ring-primary focus:border-primary">
+                </div>
+                <div class="input-group">
+                    <label for="fecha-entrega" class="block text-sm text-gray-600 mb-1">Fecha de Entrega Estimada</label>
+                    <input type="date" id="fecha-entrega" value="2025-11-06" disabled class="w-full p-2 border border-gray-300 rounded-lg bg-gray-100 focus:ring-primary focus:border-primary">
+                </div>
+                <div class="input-group">
+                    <label for="estatus" class="block text-sm text-gray-600 mb-1">Estatus</label>
+                    <input type="text" id="estatus" value="Pendiente de Recepción" disabled class="w-full p-2 border border-gray-300 rounded-lg bg-yellow-100 text-yellow-700 font-medium">
+                </div>
+            </div>
+        </div>
+
+        <!-- Sección de Detalle de Orden (Productos) -->
+        <div class="card bg-white p-6 rounded-lg mb-8">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Detalle de Productos a Recibir</h2>
+            
+            <div class="scrollable-table border border-gray-200 rounded-lg">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50 sticky top-0">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                <input type="checkbox" id="check-all" class="rounded text-primary focus:ring-primary">
+                            </th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID Producto</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Descripción</th>
+                            <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Cantidad Ordenada</th>
+                            <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Cantidad Recibida</th>
+                            <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody id="products-table-body" class="bg-white divide-y divide-gray-200">
+                        <!-- Filas de productos se insertan aquí por JS -->
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="mt-6 flex justify-between items-start">
+                
+                <!-- Botón de Validar Productos Seleccionados -->
+                <button id="validate-btn" onclick="validateSelectedProducts()" class="px-6 py-3 bg-primary text-white font-semibold rounded-lg shadow-md hover:bg-green-600 transition duration-150 ease-in-out disabled:opacity-50" disabled>
+                    Validar Productos Seleccionados
+                </button>
+
+                <!-- Botón/Dropdown para Aclaraciones -->
+                <div class="relative">
+                    <button id="aclaracion-toggle-btn" onclick="toggleAclaracionForm()" class="px-6 py-3 bg-error text-white font-semibold rounded-lg shadow-md hover:bg-red-600 transition duration-150 ease-in-out flex items-center">
+                        Generar Ticket de Aclaración
+                        <svg class="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    </button>
+                    
+                    <!-- Formulario Desplegable de Aclaración -->
+                    <div id="aclaracion-form-container" class="absolute right-0 mt-2 w-96 bg-white rounded-lg shadow-xl z-10 p-5 border border-error hidden transform origin-top-right transition duration-300 ease-out scale-95 opacity-0">
+                        <h3 class="text-lg font-bold text-error mb-3">Detalle de Aclaración (Ticket)</h3>
+                        
+                        <div class="mb-4">
+                            <label class="block text-sm text-gray-600 mb-1">Productos No Validados Seleccionados</label>
+                            <div id="unvalidated-skus-list" class="p-2 border border-gray-300 bg-gray-50 rounded-lg text-sm h-16 overflow-y-auto">
+                                <!-- SKUs no validados se añaden aquí -->
+                                <p class="text-gray-400">Seleccione productos para generar ticket.</p>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="tipo-aclaracion" class="block text-sm text-gray-600 mb-1">Tipo de Inconveniente (Tipo)</label>
+                            <select id="tipo-aclaracion" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-error focus:border-error">
+                                <option value="" disabled selected>Seleccione el tipo</option>
+                                <option value="Sobraste">Sobrante</option>
+                                <option value="Faltante">Faltante</option>
+                                <option value="Dañado">Dañado</option>
+                                <option value="Otro">Otro</option>
+                            </select>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <label for="cantidad-aclaracion" class="block text-sm text-gray-600 mb-1">Cantidad Afectada (Unidades)</label>
+                            <input type="number" id="cantidad-aclaracion" min="1" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-error focus:border-error" placeholder="Ej: 10">
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="detalle-aclaracion" class="block text-sm text-gray-600 mb-1">Detalle del Inconveniente (Detalle Aclaración)</label>
+                            <textarea id="detalle-aclaracion" rows="3" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-error focus:border-error" placeholder="Describa brevemente el problema (e.g., cajas mojadas, cantidad incorrecta)."></textarea>
+                        </div>
+                        
+                        <button onclick="submitAclaracion()" class="w-full px-4 py-2 bg-error text-white font-semibold rounded-lg hover:bg-red-700 transition duration-150">
+                            Generar Ticket A1
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Botón de Finalizar Recepción (Ejemplo) -->
+        <div class="text-right pt-4 border-t">
+            <button onclick="showSnackbar('Recepción finalizada y datos guardados en la BD', 'success')" class="px-8 py-3 bg-secondary text-white font-bold rounded-lg hover:bg-blue-600 transition duration-150 shadow-lg">
+                Finalizar Recepción de Orden O1
+            </button>
+        </div>
+
+    </main>
+
+    <script>
+        // Simulación de la base de datos (Detalle orden de tu tabla)
+        const orderDetails = [
+            { id: 1, sku: 'CD', desc: 'Calzado Casual Dama', cantidadOrdenada: 40, cantidadRecibida: 0, validated: false },
+            { id: 2, sku: 'TD', desc: 'Tenis Deportivos', cantidadOrdenada: 10, cantidadRecibida: 0, validated: false },
+            { id: 3, sku: 'CD', desc: 'Calzado Casual Dama', cantidadOrdenada: 20, cantidadRecibida: 0, validated: false },
+            { id: 4, sku: 'CC', desc: 'Calzado Casual Cab.', cantidadOrdenada: 20, cantidadRecibida: 0, validated: false }
+        ];
+
+        let isAclaracionFormVisible = false;
+
+        // --- Funciones de Utilidad ---
+
+        function showSnackbar(message, type = 'info') {
+            const box = document.getElementById('message-box');
+            let bgColor;
+            if (type === 'success') bgColor = 'bg-primary';
+            else if (type === 'error') bgColor = 'bg-error';
+            else bgColor = 'bg-gray-700';
+
+            box.innerHTML = `
+                <div class="p-4 rounded-lg shadow-xl text-white ${bgColor} text-sm font-medium">
+                    ${message}
+                </div>
+            `;
+            box.classList.remove('opacity-0', 'pointer-events-none');
+            box.classList.add('opacity-100');
+
+            setTimeout(() => {
+                box.classList.remove('opacity-100');
+                box.classList.add('opacity-0', 'pointer-events-none');
+            }, 3000);
+        }
+
+        // --- Renderizado Inicial y Lógica de UI ---
+
+        function renderOrderDetails() {
+            const tbody = document.getElementById('products-table-body');
+            tbody.innerHTML = '';
+            
+            orderDetails.forEach(item => {
+                const row = document.createElement('tr');
+                row.className = item.validated ? 'bg-green-50' : (item.cantidadRecibida > 0 && item.cantidadRecibida < item.cantidadOrdenada ? 'bg-yellow-50' : 'hover:bg-gray-50');
+                
+                const statusColor = item.validated ? 'text-primary' : (item.cantidadRecibida > 0 ? 'text-yellow-500' : 'text-gray-400');
+                const statusText = item.validated ? 'Validado OK' : (item.cantidadRecibida > 0 ? 'Parcial' : 'Pendiente');
+                
+                row.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                        <input type="checkbox" data-id="${item.id}" class="row-checkbox rounded text-primary focus:ring-primary" ${item.validated ? 'disabled' : ''}>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">${item.sku}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">${item.desc}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 text-right font-bold">${item.cantidadOrdenada}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-right">
+                        <input type="number" min="0" max="${item.cantidadOrdenada}" value="${item.cantidadRecibida}" 
+                               data-id="${item.id}"
+                               onchange="updateReceivedQuantity(this, ${item.id})"
+                               ${item.validated ? 'disabled' : ''}
+                               class="w-20 p-1 border text-right border-gray-300 rounded-lg focus:ring-secondary focus:border-secondary text-sm ${item.validated ? 'bg-gray-200' : ''}">
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-center font-medium ${statusColor}">${statusText}</td>
+                `;
+                tbody.appendChild(row);
+            });
+            updateValidationButtonState();
+        }
+
+        function updateReceivedQuantity(input, id) {
+            let value = parseInt(input.value);
+            const item = orderDetails.find(i => i.id === id);
+            
+            if (isNaN(value) || value < 0) {
+                value = 0;
+            }
+            if (value > item.cantidadOrdenada) {
+                value = item.cantidadOrdenada;
+                showSnackbar(`La cantidad no puede exceder la cantidad ordenada (${item.cantidadOrdenada}).`, 'error');
+            }
+            
+            input.value = value;
+            item.cantidadRecibida = value;
+            
+            // Si la cantidad recibida coincide con la ordenada, pre-seleccionar para validación
+            if (value === item.cantidadOrdenada) {
+                const checkbox = document.querySelector(`.row-checkbox[data-id="${id}"]`);
+                if (checkbox && !checkbox.disabled) {
+                    checkbox.checked = true;
+                }
+            } else {
+                 const checkbox = document.querySelector(`.row-checkbox[data-id="${id}"]`);
+                 if (checkbox) {
+                    checkbox.checked = false;
+                }
+            }
+            renderOrderDetails(); // Vuelve a renderizar para actualizar colores y estado
+            updateValidationButtonState();
+        }
+
+
+        // --- Lógica de Checkbox y Botones ---
+        
+        document.getElementById('check-all').addEventListener('change', (e) => {
+            const isChecked = e.target.checked;
+            document.querySelectorAll('.row-checkbox').forEach(checkbox => {
+                if (!checkbox.disabled) {
+                    checkbox.checked = isChecked;
+                }
+            });
+            updateValidationButtonState();
+            updateAclaracionButtonState();
+        });
+
+        document.getElementById('products-table-body').addEventListener('change', (e) => {
+            if (e.target.classList.contains('row-checkbox')) {
+                updateValidationButtonState();
+                updateAclaracionButtonState();
+            }
+        });
+
+        function updateValidationButtonState() {
+            const anyChecked = document.querySelectorAll('.row-checkbox:checked').length > 0;
+            document.getElementById('validate-btn').disabled = !anyChecked;
+            updateUnvalidatedSKUsList();
+        }
+        
+        function updateAclaracionButtonState() {
+            const unvalidatedChecked = getSelectedUnvalidatedItems().length > 0;
+            const aclaracionToggleBtn = document.getElementById('aclaracion-toggle-btn');
+            if (unvalidatedChecked) {
+                aclaracionToggleBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                aclaracionToggleBtn.disabled = false;
+            } else {
+                // Si no hay productos seleccionados no validados, deshabilitar y ocultar el formulario
+                aclaracionToggleBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                aclaracionToggleBtn.disabled = true;
+                hideAclaracionForm();
+            }
+        }
+
+        function getSelectedUnvalidatedItems() {
+            const selectedIds = Array.from(document.querySelectorAll('.row-checkbox:checked'))
+                                    .map(cb => parseInt(cb.getAttribute('data-id')));
+            
+            return orderDetails.filter(item => 
+                selectedIds.includes(item.id) && !item.validated && item.cantidadRecibida !== item.cantidadOrdenada
+            );
+        }
+
+        function updateUnvalidatedSKUsList() {
+            const listContainer = document.getElementById('unvalidated-skus-list');
+            const unvalidatedItems = getSelectedUnvalidatedItems();
+            
+            listContainer.innerHTML = '';
+
+            if (unvalidatedItems.length === 0) {
+                listContainer.innerHTML = `<p class="text-gray-400">Seleccione productos no validados para generar ticket.</p>`;
+                return;
+            }
+
+            unvalidatedItems.forEach(item => {
+                const p = document.createElement('p');
+                const difference = item.cantidadOrdenada - item.cantidadRecibida;
+                let status = difference > 0 ? `Faltante (${difference})` : `Sobrante`;
+                
+                p.className = 'text-sm text-gray-700';
+                p.textContent = `[ID: ${item.id}] ${item.sku} - ${item.desc} (${item.cantidadRecibida}/${item.cantidadOrdenada} - ${status})`;
+                listContainer.appendChild(p);
+            });
+        }
+
+        function validateSelectedProducts() {
+            const selectedIds = Array.from(document.querySelectorAll('.row-checkbox:checked'))
+                                    .map(cb => parseInt(cb.getAttribute('data-id')));
+            
+            let validatedCount = 0;
+
+            selectedIds.forEach(id => {
+                const item = orderDetails.find(i => i.id === id);
+                
+                if (item && !item.validated) {
+                    if (item.cantidadRecibida === item.cantidadOrdenada) {
+                        item.validated = true;
+                        validatedCount++;
+                    } else {
+                        // Deseleccionar si no cumple con la condición de cantidad completa
+                        document.querySelector(`.row-checkbox[data-id="${id}"]`).checked = false;
+                        showSnackbar(`El producto SKU: ${item.sku} (ID ${item.id}) no se validó. La cantidad recibida (${item.cantidadRecibida}) debe ser igual a la ordenada (${item.cantidadOrdenada}) para validación completa.`, 'info');
+                    }
+                }
+            });
+
+            if (validatedCount > 0) {
+                showSnackbar(`Se validaron ${validatedCount} productos correctamente.`, 'success');
+            }
+            
+            renderOrderDetails();
+        }
+
+
+        // --- Lógica de Aclaración (Ticket) ---
+
+        function toggleAclaracionForm() {
+            const formContainer = document.getElementById('aclaracion-form-container');
+            if (isAclaracionFormVisible) {
+                hideAclaracionForm();
+            } else {
+                showAclaracionForm();
+            }
+        }
+        
+        function showAclaracionForm() {
+            const formContainer = document.getElementById('aclaracion-form-container');
+            const unvalidatedItems = getSelectedUnvalidatedItems();
+
+            if (unvalidatedItems.length === 0) {
+                showSnackbar('Por favor, selecciona al menos un producto NO validado (Recibido ≠ Ordenado) para generar un ticket.', 'info');
+                return;
+            }
+
+            formContainer.classList.remove('hidden');
+            // Forzar el redibujado para que la transición funcione
+            void formContainer.offsetWidth; 
+            formContainer.classList.remove('scale-95', 'opacity-0');
+            formContainer.classList.add('scale-100', 'opacity-100');
+            isAclaracionFormVisible = true;
+        }
+
+        function hideAclaracionForm() {
+            const formContainer = document.getElementById('aclaracion-form-container');
+            formContainer.classList.remove('scale-100', 'opacity-100');
+            formContainer.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                formContainer.classList.add('hidden');
+            }, 300); // Coincide con la duración de la transición
+            isAclaracionFormVisible = false;
+        }
+
+        function submitAclaracion() {
+            const unvalidatedItems = getSelectedUnvalidatedItems();
+            const tipo = document.getElementById('tipo-aclaracion').value;
+            const cantidad = document.getElementById('cantidad-aclaracion').value;
+            const detalle = document.getElementById('detalle-aclaracion').value;
+
+            if (unvalidatedItems.length === 0) {
+                showSnackbar('Error: No hay productos seleccionados para el ticket.', 'error');
+                return;
+            }
+            
+            if (!tipo || !cantidad || !detalle) {
+                showSnackbar('Por favor, complete todos los campos de la Aclaración (Tipo, Cantidad y Detalle).', 'error');
+                return;
+            }
+
+            // Simulación de creación de ticket A1
+            const affectedSKUs = unvalidatedItems.map(item => item.sku).join(', ');
+            const affectedIDs = unvalidatedItems.map(item => item.id).join(', ');
+
+            const ticketMessage = `
+                **Ticket A1 Generado**
+                - **Productos Afectados (IDs):** ${affectedIDs}
+                - **SKUs:** ${affectedSKUs}
+                - **Tipo:** ${tipo}
+                - **Cantidad Afectada:** ${cantidad} unidades
+                - **Detalle:** ${detalle}
+                - *Este ticket se debería registrar en la tabla 'Aclaracion' y 'Detalle aclaracion'.*
+            `;
+            
+            console.log(ticketMessage);
+            showSnackbar('¡Ticket de Aclaración A1 generado con éxito! Revise la consola para el detalle.', 'success');
+            
+            // Ocultar el formulario después de la simulación
+            hideAclaracionForm();
+            
+            // Limpiar formulario (opcional)
+            document.getElementById('tipo-aclaracion').value = '';
+            document.getElementById('cantidad-aclaracion').value = '';
+            document.getElementById('detalle-aclaracion').value = '';
+        }
+
+        // Inicializar la tabla al cargar la página
+        window.onload = function() {
+            renderOrderDetails();
+            updateAclaracionButtonState(); // Inicializa el estado del botón de aclaración
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Validación de Calidad - OK y NO OK</title>
+    <!-- Carga de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#10B981', // Emerald 500 (Base)
+                        qualityok: '#059669', // Green 600 (Validación OK)
+                        qualitynok: '#DC2626', // Red 600 (Informe NO OK)
+                        secondary: '#3B82F6', // Blue 500
+                        error: '#EF4444', // Red 500
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .card {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+        }
+        .tab-button.active {
+            border-bottom: 3px solid;
+            font-weight: 600;
+        }
+        #scanned-product-info, #report-status-info {
+            min-height: 80px; /* Asegura espacio para mensajes */
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen p-4 sm:p-8 font-sans">
+
+    <div id="message-box" class="fixed top-5 right-5 z-50 transition-opacity duration-300 opacity-0 pointer-events-none"></div>
+
+    <main class="max-w-4xl mx-auto">
+        <h1 class="text-3xl font-bold text-gray-800 mb-6 border-b pb-2">Proceso de Validación de Calidad</h1>
+        
+        <!-- Pestañas de Navegación -->
+        <div class="flex border-b border-gray-200 mb-6">
+            <button id="tab-ok" onclick="showTab('ok')" class="tab-button active flex-1 py-3 px-4 text-center text-gray-700 hover:bg-gray-100 transition duration-150 border-qualityok">
+                5. Productos Correctos (OK)
+            </button>
+            <button id="tab-nok" onclick="showTab('nok')" class="tab-button flex-1 py-3 px-4 text-center text-gray-700 hover:bg-gray-100 transition duration-150 border-qualitynok">
+                6. Informe de No Conformidad (NO OK)
+            </button>
+        </div>
+
+        <!-- Sección de Datos del Pedido (Encabezado) -->
+        <div class="card bg-white p-6 rounded-lg mb-8">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Orden en Inspección: <span class="text-secondary">O1</span></h2>
+            <p id="user-id-display" class="text-sm text-gray-500 font-medium"></p>
+        </div>
+
+        <!-- 5. VISTA: VALIDACIÓN DE CALIDAD (OK) -->
+        <section id="ok-view" class="tab-view">
+            <div class="card bg-white p-6 rounded-lg">
+                <h3 class="text-2xl font-semibold mb-4 text-qualityok">Validación de Calidad - Conforme</h3>
+                <p class="mb-6 text-gray-600">Escanee el ID único del producto para confirmar que ha pasado la inspección de calidad y está listo para ser contado en inventario final.</p>
+
+                <div class="space-y-6">
+                    <!-- Input de Escaner (ID de Producto) -->
+                    <div class="input-group">
+                        <label for="quality-sku-input" class="block text-sm font-semibold text-gray-700 mb-2">Escanear ID de Producto (Código de Barras)</label>
+                        <input type="text" id="quality-sku-input" placeholder="Ej: ID Producto 3..." class="w-full p-3 border border-gray-300 rounded-lg focus:ring-qualityok focus:border-qualityok text-lg">
+                        <small class="text-gray-500">El sistema buscará este ID en los detalles de la Orden O1 previamente recibidos.</small>
+                    </div>
+
+                    <!-- Detalles del Producto Escaneado (Ejemplos de Estado) -->
+                    <div class="border p-4 rounded-lg bg-gray-50">
+                        <h4 class="font-bold text-qualityok mb-2">Estado del Escaneo:</h4>
+                        <div id="scanned-product-info" class="text-sm space-y-1">
+                            <p class="text-gray-500 font-medium">Esperando escaneo...</p>
+                            <!-- Ejemplo de Éxito: -->
+                            <!-- <p class="text-qualityok font-semibold">SKU: CD, ID: 1 | Cant. Ordenada: 40 | ¡Validado OK!</p> -->
+                            <!-- Ejemplo de Error: -->
+                            <!-- <p class="text-error font-semibold">ERROR: ID no encontrado o no ha pasado Recibo.</p> -->
+                        </div>
+                    </div>
+
+                    <!-- Botón de Acción -->
+                    <div class="pt-4 border-t text-right">
+                        <button onclick="validateQualityOk()" class="px-8 py-3 bg-qualityok text-white font-bold rounded-lg hover:bg-green-700 transition duration-150 shadow-lg w-full md:w-auto">
+                            Validación de Calidad (OK)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. VISTA: INFORME DE CALIDAD (NO OK) -->
+        <section id="nok-view" class="tab-view hidden">
+            <div class="card bg-white p-6 rounded-lg">
+                <h3 class="text-2xl font-semibold mb-4 text-qualitynok">Informe de No Conformidad - Defectuoso</h3>
+                <p class="mb-6 text-gray-600">Registre los productos que no cumplen con los estándares de calidad para generar un ticket de no conformidad y gestión de devolución/descarte.</p>
+
+                <div class="space-y-6">
+                    <!-- Input de Escaner (ID de Producto No Correcto) -->
+                    <div class="input-group">
+                        <label for="report-sku-input" class="block text-sm font-semibold text-gray-700 mb-2">Escanear ID de Producto (Código de Barras)</label>
+                        <input type="text" id="report-sku-input" placeholder="Ej: ID Producto 3..." class="w-full p-3 border border-gray-300 rounded-lg focus:ring-qualitynok focus:border-qualitynok text-lg">
+                        <small class="text-gray-500">Este ID será el producto defectuoso a reportar.</small>
+                    </div>
+                    
+                    <!-- Detalles del Producto Reportado (Ejemplos de Estado) -->
+                    <div class="border p-4 rounded-lg bg-gray-50">
+                        <h4 class="font-bold text-qualitynok mb-2">Estado del Reporte:</h4>
+                        <div id="report-status-info" class="text-sm space-y-1">
+                            <p class="text-gray-500 font-medium">Escanee el producto para cargar sus detalles...</p>
+                             <!-- Ejemplo de Éxito: -->
+                            <!-- <p class="text-qualitynok font-semibold">SKU: CD, ID: 1 | Cant. Reportada: 1 | ¡Informe enviado!</p> -->
+                        </div>
+                    </div>
+
+                    <!-- Estatus de No Conformidad (Dropdown) -->
+                    <div class="input-group">
+                        <label for="quality-status" class="block text-sm font-semibold text-gray-700 mb-2">Estatus de No Conformidad</label>
+                        <select id="quality-status" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-qualitynok focus:border-qualitynok">
+                            <option value="" disabled selected>Seleccione el estatus</option>
+                            <option value="Pares Incompletos">Pares Incompletos</option>
+                            <option value="Dañados">Dañados (Producto o Empaque)</option>
+                            <option value="Error de Etiquetado">Error de Etiquetado</option>
+                            <option value="Defecto de Fabricación">Defecto de Fabricación</option>
+                        </select>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="nok-notes" class="block text-sm font-semibold text-gray-700 mb-2">Notas / Detalle del Problema</label>
+                        <textarea id="nok-notes" rows="3" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-qualitynok focus:border-qualitynok" placeholder="Describa el defecto encontrado: Ej. 'El zapato derecho no tiene agujetas', 'Caja rota y producto rayado'."></textarea>
+                    </div>
+
+                    <!-- Botón de Acción -->
+                    <div class="pt-4 border-t text-right">
+                        <button onclick="submitQualityReport()" class="px-8 py-3 bg-qualitynok text-white font-bold rounded-lg hover:bg-red-700 transition duration-150 shadow-lg w-full md:w-auto">
+                            Enviar Informe de Calidad
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script type="module">
+        // Importaciones de Firebase SDK
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, collection, query, onSnapshot, addDoc, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-lite.js";
+
+        // Variables Globales
+        let db;
+        let auth;
+        let userId = '';
+        const orderId = 'O1'; 
+        let orderDetails = []; // Productos del detalle de la orden O1
+
+        // --- Funciones de Utilidad (UI y Vistas) ---
+
+        window.showTab = function (tabName) {
+            document.querySelectorAll('.tab-view').forEach(view => view.classList.add('hidden'));
+            document.getElementById(`${tabName}-view`).classList.remove('hidden');
+
+            document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+        }
+
+        window.showSnackbar = function (message, type = 'info') {
+            const box = document.getElementById('message-box');
+            let bgColor;
+            if (type === 'qualityok') bgColor = 'bg-qualityok';
+            else if (type === 'qualitynok') bgColor = 'bg-qualitynok';
+            else if (type === 'success') bgColor = 'bg-primary';
+            else if (type === 'error') bgColor = 'bg-error';
+            else bgColor = 'bg-gray-700';
+
+            box.innerHTML = `
+                <div class="p-4 rounded-lg shadow-xl text-white ${bgColor} text-sm font-medium">
+                    ${message}
+                </div>
+            `;
+            box.classList.remove('opacity-0', 'pointer-events-none');
+            box.classList.add('opacity-100');
+
+            setTimeout(() => {
+                box.classList.remove('opacity-100');
+                box.classList.add('opacity-0', 'pointer-events-none');
+            }, 3000);
+        }
+        
+        // --- Inicialización de Firebase ---
+        
+        async function initializeFirebase() {
+            try {
+                // Configuración y App ID provistos por el entorno
+                const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+                if (!firebaseConfig || Object.keys(firebaseConfig).length === 0) {
+                    showSnackbar("Error: Firebase Config no disponible. Usando datos iniciales (simulación).", 'error');
+                    // Datos de simulación para que la app funcione sin entorno
+                    orderDetails = [
+                        { id: '1', sku: 'CD', desc: 'Calzado Casual Dama', cantidadOrdenada: 40, cantidadRecibida: 40, validated: true, qualityValidated: false },
+                        { id: '2', sku: 'TD', desc: 'Tenis Deportivos', cantidadOrdenada: 10, cantidadRecibida: 10, validated: true, qualityValidated: false },
+                        { id: '3', sku: 'CD', desc: 'Calzado Casual Dama', cantidadOrdenada: 20, cantidadRecibida: 15, validated: false, qualityValidated: false }, // No validado Recibo
+                        { id: '4', sku: 'CC', desc: 'Calzado Casual Cab.', cantidadOrdenada: 20, cantidadRecibida: 20, validated: true, qualityValidated: false }
+                    ];
+                    document.getElementById('user-id-display').textContent = `Modo Simulación | ID: Offline`;
+                    return;
+                }
+
+                // Inicializar App
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                setLogLevel('debug');
+
+                // Autenticación
+                await new Promise((resolve) => {
+                    onAuthStateChanged(auth, async (user) => {
+                        if (!user) {
+                            const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+                            if (initialAuthToken) {
+                                await signInWithCustomToken(auth, initialAuthToken);
+                            } else {
+                                await signInAnonymously(auth);
+                            }
+                        }
+                        userId = auth.currentUser?.uid || crypto.randomUUID();
+                        document.getElementById('user-id-display').textContent = `Usuario ID: ${userId.substring(0, 8)}...`;
+                        resolve();
+                    });
+                });
+                
+                setupRealtimeListener(appId);
+
+            } catch (error) {
+                console.error("Error al inicializar Firebase:", error);
+                showSnackbar(`Error al conectar la BD: ${error.message}`, 'error');
+            }
+        }
+
+        // --- Rutas de Firestore ---
+        function getOrderItemsCollectionPath(appId) {
+            // Usa la misma colección de detalles de orden para actualizar el estado de calidad
+            return `artifacts/${appId}/users/${userId}/order_details_${orderId}`;
+        }
+        
+        function getCalidadReportesCollectionPath(appId) {
+            // Ruta para reportes de calidad NO OK
+            return `artifacts/${appId}/users/${userId}/reportes_calidad`;
+        }
+
+        // Simula la carga de los detalles de la orden para poder hacer validaciones
+        function setupRealtimeListener(appId) {
+            const collectionPath = getOrderItemsCollectionPath(appId);
+            const itemsColRef = collection(db, collectionPath);
+            const q = query(itemsColRef);
+            
+            // Los datos iniciales deben coincidir con la estructura usada en recepcion_pedidos.html
+            const initialData = [
+                { sku: 'CD', desc: 'Calzado Casual Dama', cantidadOrdenada: 40, cantidadRecibida: 40, validated: true, qualityValidated: false },
+                { sku: 'TD', desc: 'Tenis Deportivos', cantidadOrdenada: 10, cantidadRecibida: 10, validated: true, qualityValidated: false },
+                { sku: 'CD', desc: 'Calzado Casual Dama', cantidadOrdenada: 20, cantidadRecibida: 20, validated: true, qualityValidated: false },
+                { sku: 'CC', desc: 'Calzado Casual Cab.', cantidadOrdenada: 20, cantidadRecibida: 20, validated: true, qualityValidated: false }
+            ];
+
+            onSnapshot(q, async (snapshot) => {
+                if (snapshot.empty) {
+                    // Inicializar si está vacío (asumiendo que viene de Recepción)
+                    if (db) {
+                        for (let i = 0; i < initialData.length; i++) {
+                            await setDoc(doc(db, collectionPath, (i + 1).toString()), initialData[i]);
+                        }
+                    }
+                } else {
+                    orderDetails = snapshot.docs.map(doc => ({
+                        id: doc.id,
+                        ...doc.data()
+                    }));
+                    // En esta vista, solo cargamos los datos para usarlos en la validación
+                }
+            }, (error) => {
+                console.error("Error al escuchar cambios en Firestore:", error);
+                showSnackbar("Error de lectura en la BD.", 'error');
+            });
+        }
+
+        // --- Lógica de VISTA VALIDACIÓN DE CALIDAD OK (5) ---
+
+        window.validateQualityOk = async function () {
+            const scannedId = document.getElementById('quality-sku-input').value.trim();
+            document.getElementById('quality-sku-input').value = ''; // Limpiar campo después de "escanear"
+            const infoDisplay = document.getElementById('scanned-product-info');
+            infoDisplay.innerHTML = '';
+            
+            if (!scannedId) {
+                infoDisplay.innerHTML = `<p class="text-error font-semibold">ERROR: Por favor, escanee o ingrese un ID de producto.</p>`;
+                return;
+            }
+            
+            // Buscar en los detalles de la orden cargados
+            const item = orderDetails.find(i => i.id === scannedId);
+            
+            if (!item) {
+                 infoDisplay.innerHTML = `<p class="text-error font-semibold">ERROR: ID de Producto '${scannedId}' no encontrado en la Orden O1.</p><p class="text-gray-500">Verifique el ID e inténtelo de nuevo.</p>`;
+                 return;
+            }
+
+            if (!item.validated) {
+                infoDisplay.innerHTML = `<p class="text-error font-semibold">ERROR: El producto ${item.sku} (ID ${item.id}) no ha pasado la Validación de Recibo.</p><p class="text-gray-500">Debe estar validado en el Módulo de Recibo antes de pasar Control de Calidad.</p>`;
+                return;
+            }
+
+            if (item.qualityValidated) {
+                infoDisplay.innerHTML = `<p class="text-primary font-semibold">INFO: El producto ${item.sku} (ID ${item.id}) ya fue validado en Calidad (OK).</p>`;
+                showSnackbar(`Validación ya realizada.`, 'info');
+                return;
+            }
+
+            // Realizar la validación de calidad y actualizar en Firestore
+            try {
+                if (!db) throw new Error("Base de datos no conectada.");
+                
+                const docRef = doc(db, getOrderItemsCollectionPath(__app_id), item.id);
+                await updateDoc(docRef, { qualityValidated: true });
+                
+                infoDisplay.innerHTML = `<p class="text-qualityok font-semibold">SKU: ${item.sku}, ID: ${item.id} | Cant. Ordenada: ${item.cantidadOrdenada} | ¡Validado OK!</p>`;
+                showSnackbar(`Validación de Calidad OK para ${item.sku}.`, 'qualityok');
+
+            } catch (error) {
+                console.error("Error al actualizar validación de calidad:", error);
+                infoDisplay.innerHTML = `<p class="text-error font-semibold">ERROR al guardar: ${error.message}</p>`;
+                showSnackbar("Error al guardar la Validación de Calidad.", 'error');
+            }
+        }
+        
+        // --- Lógica de VISTA INFORME DE CALIDAD NO OK (6) ---
+
+        window.submitQualityReport = async function () {
+            const scannedId = document.getElementById('report-sku-input').value.trim();
+            const status = document.getElementById('quality-status').value;
+            const notes = document.getElementById('nok-notes').value.trim();
+            const reportInfoDisplay = document.getElementById('report-status-info');
+            reportInfoDisplay.innerHTML = '';
+
+            if (!scannedId || !status || !notes) {
+                reportInfoDisplay.innerHTML = `<p class="text-error font-semibold">ERROR: Complete el ID, el Estatus y las Notas.</p>`;
+                return;
+            }
+            
+            const item = orderDetails.find(i => i.id === scannedId);
+             if (!item) {
+                 reportInfoDisplay.innerHTML = `<p class="text-error font-semibold">ERROR: ID de Producto '${scannedId}' no encontrado en la Orden O1.</p><p class="text-gray-500">No se puede reportar un producto no identificado.</p>`;
+                 return;
+            }
+
+            const newReport = {
+                ordenId: orderId,
+                productoId: scannedId, 
+                sku: item.sku,
+                date: new Date().toISOString(),
+                userId: userId,
+                estatusNoConformidad: status, // Pares Incompletos, Dañados, etc.
+                notas: notes,
+                procesoOrigen: 'CALIDAD - NO OK'
+            };
+            
+            try {
+                if (!db) throw new Error("Base de datos no conectada.");
+                
+                const docRef = await addDoc(collection(db, getCalidadReportesCollectionPath(__app_id)), newReport);
+                
+                // Actualizar la UI de estado
+                reportInfoDisplay.innerHTML = `<p class="text-qualitynok font-semibold">SKU: ${item.sku}, ID: ${scannedId} | Est. Reportado: ${status} | ¡Informe enviado!</p>`;
+                showSnackbar(`Informe de Calidad ID: ${docRef.id.substring(0, 8)} generado.`, 'qualitynok');
+                
+                // Limpiar formulario
+                document.getElementById('report-sku-input').value = '';
+                document.getElementById('quality-status').value = '';
+                document.getElementById('nok-notes').value = '';
+
+            } catch (error) {
+                console.error("Error al generar el informe de calidad:", error);
+                reportInfoDisplay.innerHTML = `<p class="text-error font-semibold">ERROR al guardar: ${error.message}</p>`;
+                showSnackbar("Error crítico al guardar el informe en la BD.", 'error');
+            }
+        }
+
+        // Inicializar la aplicación
+        window.onload = function() {
+            showTab('ok'); // Mostrar la pestaña OK por defecto
+            initializeFirebase();
+        };
+    </script>
+</body>
+</html>
